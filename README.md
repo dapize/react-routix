@@ -30,8 +30,8 @@
 - **Tab-close protection** via `useBeforeUnload` (prevent accidental data loss on close/refresh)
 - **Route-level error boundaries** — per-route `errorElement` with `useRouteError()` and `useResetErrorBoundary()`
 - **Scroll restoration** with `<ScrollRestoration>`
-- **Path utilities** — `matchPath`, `resolvePath`, and `generatePath` exported for custom use
-- **Tiny bundle** — ~10.6 kB gzipped
+- **Path utilities** — `matchPath`, `resolvePath`, and `generatePath` (the exact inverse of `matchPath` — params may contain `/`)
+- **Tiny bundle** — ~10.9 kB gzipped
 - **Written in TypeScript** — full type definitions included
 
 ---
@@ -436,7 +436,7 @@ interface Location<T = unknown> {
 }
 ```
 
-> **Encoding:** `pathname` is returned percent-decoded so that route patterns with Unicode characters (`ñ`, emoji, CJK) match correctly; malformed percent sequences (a literal `%` not followed by two hex digits) are left as-is rather than throwing. `search` and `hash` are kept percent-encoded, matching the `window.location` API and ensuring `URLSearchParams` (used internally by `useSearchParams`) can parse them without ambiguity. For example, navigating to `/niño?q=café#sección` produces `{ pathname: "/niño", search: "?q=caf%C3%A9", hash: "#secci%C3%B3n" }`.
+> **Encoding:** `pathname` is returned **percent-encoded**, matching the `window.location` API. Route params returned by `useParams` and `matchPath` are decoded individually, but `pathname` itself is not. This lets a dynamic param capture values containing `/` (an encoded `%2F` decodes back to `/`) and keeps `//` and a trailing slash intact. `search` and `hash` are also kept percent-encoded, ensuring `URLSearchParams` (used internally by `useSearchParams`) can parse them without ambiguity. For example, navigating to `/niño?q=café#sección` produces `{ pathname: "/ni%C3%B1o", search: "?q=caf%C3%A9", hash: "#secci%C3%B3n" }`.
 
 The `state` field contains data passed via `navigate("/path", { state: ... })` or the `state` prop on `<Link>` / `<Navigate>`. It is `undefined` when no state was provided. State survives page refreshes and back/forward navigation.
 
@@ -708,7 +708,7 @@ function MyErrorElement() {
 
 ### `useMatches()`
 
-Returns the full chain of matched routes from the root down to the deepest matching leaf. Each entry includes the accumulated `pathname`, the current route's `params`, the route's original `path` pattern, and any `handle` data.
+Returns the full chain of matched routes from the root down to the deepest matching leaf. Each entry includes the accumulated `pathname`, the current route's `params`, the route's original `path` pattern, and any `handle` data. `pathname` is kept percent-encoded (like `useLocation().pathname`), while `params` are decoded.
 
 ```tsx
 import { useMatches } from "react-navix";
@@ -969,7 +969,7 @@ matchPath("docs/*", "/docs/api/v2");   // { params: { "*": "api/v2" }, consumed:
 matchPath("users", "users/123");       // { params: {}, consumed: "/users", pathnameBase: "/users" }  (prefix match)
 ```
 
-`consumed` is the portion of the pathname covered by the pattern; `pathnameBase` is `consumed` with the trailing wildcard capture removed — useful for resolving relative paths inside splat routes.
+`consumed` is the portion of the pathname covered by the pattern; `pathnameBase` is `consumed` with the trailing wildcard capture removed — useful for resolving relative paths inside splat routes. Both are kept percent-encoded, while `params` are returned decoded (a captured `%2F` becomes `/`, non-ASCII becomes readable).
 
 By default (`exact: false`) the pattern may consume only a prefix of the pathname. Pass `{ exact: true }` to require it to consume the entire pathname:
 
@@ -1025,7 +1025,12 @@ Param values are percent-encoded for a single path segment, keeping characters R
 generatePath("/courses/*", {});                  // "/courses"
 ```
 
-Because react-navix matches dynamic params against a single URL segment, a dynamic param value that is empty or contains `/` cannot round-trip back through `matchPath` and throws an error — use a splat for multi-segment values.
+`generatePath` is the exact inverse of `matchPath`: every value round-trips. A dynamic param value that contains `/` is encoded as `%2F` (and decoded back by `matchPath` / `useParams`), and an empty value produces a trailing slash:
+
+```ts
+generatePath("/files/:name", { name: "a/b" });   // "/files/a%2Fb"
+generatePath("/files/:name", { name: "" });      // "/files/"
+```
 
 `generatePath` is fully typed: param names are inferred from the pattern, required params are enforced at compile time, and `PathParam` extracts the names as a union:
 
@@ -1078,7 +1083,7 @@ Run the test suite:
 pnpm run test
 ```
 
-The suite runs on [Vitest](https://vitest.dev/) + jsdom: **36 test files, 657 tests, all passing**. It covers every router, hook, helper, and store.
+The suite runs on [Vitest](https://vitest.dev/) + jsdom: **36 test files, 691 tests, all passing**. It covers every router, hook, helper, and store.
 
 ## Coverage report
 
@@ -1090,10 +1095,10 @@ pnpm run test:coverage
 
 | Metric | Coverage |
 |---|---|
-| Statements | 99.29% (841/847) |
-| Branches | 95.14% (509/535) |
-| Functions | 99.17% (120/121) |
-| Lines | 99.87% (775/776) |
+| Statements | 99.29% (840/846) |
+| Branches | 95.1% (505/531) |
+| Functions | 99.19% (123/124) |
+| Lines | 99.87% (773/774) |
 
 A per-file HTML report is written to the `coverage/` directory.
 

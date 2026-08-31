@@ -1,5 +1,6 @@
 import { Children } from "react";
 
+import { splitPathname } from "@helpers/pathPattern";
 import type { CompiledRoute, RouteBucket } from "../compile";
 import { buildConsumed, tryMatchSegments } from "../segments";
 import type { MatchEntry } from "./match.types";
@@ -9,8 +10,8 @@ const isLeaf = (route: CompiledRoute): boolean => {
 };
 
 export const matchRoute = (pathname: string, bucket: RouteBucket, parentBasePath: string): MatchEntry | null => {
-	const pathSegments = pathname.split("/").filter(Boolean);
-	const parentSegments = parentBasePath.split("/").filter(Boolean);
+	const pathSegments = splitPathname(pathname);
+	const parentSegments = splitPathname(parentBasePath);
 	const candidates: MatchEntry[] = [];
 
 	for (const route of bucket.absolute) {
@@ -20,6 +21,7 @@ export const matchRoute = (pathname: string, bucket: RouteBucket, parentBasePath
 				route,
 				params: result.params,
 				consumed: buildConsumed(pathSegments, result.consumedCount),
+				pathnameBase: buildConsumed(pathSegments, result.staticCount),
 			});
 		}
 	}
@@ -42,18 +44,19 @@ export const matchRoute = (pathname: string, bucket: RouteBucket, parentBasePath
 	const relativeSegments = pathSegments.slice(parentSegments.length);
 	const parentConsumedCount = parentSegments.length;
 
-	const addCandidate = (route: CompiledRoute, params: Record<string, string>, consumedCount: number) => {
+	const addCandidate = (route: CompiledRoute, params: Record<string, string>, consumedCount: number, staticCount: number) => {
 		candidates.push({
 			route,
 			params,
 			consumed: buildConsumed(pathSegments, parentConsumedCount + consumedCount),
+			pathnameBase: buildConsumed(pathSegments, parentConsumedCount + staticCount),
 		});
 	};
 
 	for (const route of bucket.empty) {
 		if (route.isIndex && relativeSegments.length > 0) continue;
 		if (isLeaf(route) && relativeSegments.length > 0) continue;
-		addCandidate(route, {}, 0);
+		addCandidate(route, {}, 0, 0);
 	}
 
 	if (relativeSegments.length >= 1) {
@@ -64,7 +67,7 @@ export const matchRoute = (pathname: string, bucket: RouteBucket, parentBasePath
 			for (const route of staticRoutes) {
 				const result = tryMatchSegments(route.segments, relativeSegments);
 				if (result && (!isLeaf(route) || result.consumedCount === relativeSegments.length)) {
-					addCandidate(route, result.params, result.consumedCount);
+					addCandidate(route, result.params, result.consumedCount, result.staticCount);
 				}
 			}
 		}
@@ -73,14 +76,14 @@ export const matchRoute = (pathname: string, bucket: RouteBucket, parentBasePath
 	for (const route of bucket.dynamic) {
 		const result = tryMatchSegments(route.segments, relativeSegments);
 		if (result && (!isLeaf(route) || result.consumedCount === relativeSegments.length)) {
-			addCandidate(route, result.params, result.consumedCount);
+			addCandidate(route, result.params, result.consumedCount, result.staticCount);
 		}
 	}
 
 	for (const route of bucket.wildcard) {
 		const result = tryMatchSegments(route.segments, relativeSegments);
 		if (result && (!isLeaf(route) || result.consumedCount === relativeSegments.length)) {
-			addCandidate(route, result.params, result.consumedCount);
+			addCandidate(route, result.params, result.consumedCount, result.staticCount);
 		}
 	}
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { SegmentDescriptor } from "../segments";
+import type { SegmentDescriptor } from "@helpers/pathPattern";
 
 export interface CompiledRoute {
 	segments: SegmentDescriptor[];

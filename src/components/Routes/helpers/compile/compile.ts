@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 
+import { parsePattern, type SegmentDescriptor } from "@helpers/pathPattern";
 import type { RouteProps } from "../../../Route";
-import { parseSegments, type SegmentDescriptor } from "../segments";
 import type { CompiledRoute, RouteBucket } from "./compile.types";
 
 const STATIC_WEIGHT = 3;
@@ -104,7 +104,7 @@ export const compileRoutes = (children: ReactNode): RouteBucket => {
 		const routeKey = getRouteIdentityKey(routePath, isIndex);
 		checkDuplicateRoute(routeKey, definitionOrder, seenPaths);
 
-		const segments = isIndex ? [] : parseSegments(routePath ?? "");
+		const segments = isIndex ? [] : parsePattern(routePath ?? "");
 		const specificity = calculateSpecificity(segments, isIndex);
 
 		const compiled: CompiledRoute = {

@@ -30,8 +30,8 @@
 - **Protección al cerrar pestaña** mediante `useBeforeUnload` (evita pérdida de datos al cerrar/recargar)
 - **Error boundaries por ruta** — `errorElement` por ruta con `useRouteError()` y `useResetErrorBoundary()`
 - **Restauración de scroll** con `<ScrollRestoration>`
-- **Utilidades de ruta** — `matchPath`, `resolvePath` y `generatePath` exportadas para uso personalizado
-- **Bundle reducido** — ~10.6 kB comprimido
+- **Utilidades de ruta** — `matchPath`, `resolvePath` y `generatePath` (el inverso exacto de `matchPath` — los params pueden contener `/`)
+- **Bundle reducido** — ~10.9 kB comprimido
 - **Escrito en TypeScript** — definiciones de tipo incluidas
 
 ---
@@ -436,7 +436,7 @@ interface Location<T = unknown> {
 }
 ```
 
-> **Codificación:** `pathname` se devuelve decodificado para que los patrones de ruta con caracteres Unicode (`ñ`, emoji, CJK) coincidan correctamente; las secuencias percent malformadas (un `%` literal no seguido de dos dígitos hexadecimales) se dejan tal cual en lugar de lanzar un error. `search` y `hash` se mantienen percent-encodeados, igual que la API `window.location` y para garantizar que `URLSearchParams` (usado internamente por `useSearchParams`) pueda parsearlos sin ambigüedad. Por ejemplo, navegar a `/niño?q=café#sección` produce `{ pathname: "/niño", search: "?q=caf%C3%A9", hash: "#secci%C3%B3n" }`.
+> **Codificación:** `pathname` se devuelve **percent-encodeado**, igual que la API `window.location`. Los params de ruta que devuelven `useParams` y `matchPath` se decodifican individualmente, pero `pathname` en sí no. Esto permite que un param dinámico capture valores que contienen `/` (un `%2F` encodeado se decodifica de vuelta a `/`) y preserva `//` y la barra final. `search` y `hash` también se mantienen percent-encodeados, lo que garantiza que `URLSearchParams` (usado internamente por `useSearchParams`) pueda parsearlos sin ambigüedad. Por ejemplo, navegar a `/niño?q=café#sección` produce `{ pathname: "/ni%C3%B1o", search: "?q=caf%C3%A9", hash: "#secci%C3%B3n" }`.
 
 El campo `state` contiene datos pasados mediante `navigate("/ruta", { state: ... })` o la prop `state` en `<Link>` / `<Navigate>`. Es `undefined` cuando no se pasó state. El state sobrevive refrescos de página y navegación atrás/adelante.
 
@@ -708,7 +708,7 @@ function MiErrorElement() {
 
 ### `useMatches()`
 
-Devuelve la cadena completa de rutas coincidentes desde la raíz hasta la hoja más profunda. Cada entrada incluye el `pathname` acumulado, los `params` de la ruta actual, el patrón `path` original y los datos `handle`.
+Devuelve la cadena completa de rutas coincidentes desde la raíz hasta la hoja más profunda. Cada entrada incluye el `pathname` acumulado, los `params` de la ruta actual, el patrón `path` original y los datos `handle`. `pathname` se mantiene percent-encodeado (como `useLocation().pathname`), mientras que `params` está decodificado.
 
 ```tsx
 import { useMatches } from "react-navix";
@@ -969,7 +969,7 @@ matchPath("docs/*", "/docs/api/v2");   // { params: { "*": "api/v2" }, consumed:
 matchPath("usuarios", "usuarios/123"); // { params: {}, consumed: "/usuarios", pathnameBase: "/usuarios" }  (coincidencia por prefijo)
 ```
 
-`consumed` es la porción del pathname cubierta por el patrón; `pathnameBase` es `consumed` sin la captura del comodín final — útil para resolver rutas relativas dentro de rutas splat.
+`consumed` es la porción del pathname cubierta por el patrón; `pathnameBase` es `consumed` sin la captura del comodín final — útil para resolver rutas relativas dentro de rutas splat. Ambos se mantienen percent-encodeados, mientras que `params` se devuelven decodificados (un `%2F` capturado se convierte en `/`, y los caracteres no-ASCII quedan legibles).
 
 Por defecto (`exact: false`) el patrón puede consumir solo un prefijo del pathname. Pasa `{ exact: true }` para exigir que consuma el pathname completo:
 
@@ -1025,7 +1025,12 @@ Los valores de params se percent-encodean para un único segmento de ruta, mante
 generatePath("/cursos/*", {});                        // "/cursos"
 ```
 
-Como react-navix matchea params dinámicos contra un único segmento de URL, un valor de param dinámico que esté vacío o contenga `/` no puede hacer round-trip de vuelta a través de `matchPath` y lanza un error — usá un splat para valores de múltiples segmentos.
+`generatePath` es el inverso exacto de `matchPath`: todo valor hace round-trip. Un valor de param dinámico que contiene `/` se encodea como `%2F` (y `matchPath` / `useParams` lo decodifican de vuelta), y un valor vacío produce una barra final:
+
+```ts
+generatePath("/archivos/:nombre", { nombre: "a/b" }); // "/archivos/a%2Fb"
+generatePath("/archivos/:nombre", { nombre: "" });    // "/archivos/"
+```
 
 `generatePath` está completamente tipado: los nombres de los params se infieren del patrón, los params requeridos se exigen en tiempo de compilación, y `PathParam` extrae los nombres como una unión:
 
@@ -1078,7 +1083,7 @@ Ejecuta la suite de pruebas:
 pnpm run test
 ```
 
-La suite corre sobre [Vitest](https://vitest.dev/) + jsdom: **36 archivos de test, 657 pruebas, todas pasando**. Cubre cada router, hook, helper y store.
+La suite corre sobre [Vitest](https://vitest.dev/) + jsdom: **36 archivos de test, 691 pruebas, todas pasando**. Cubre cada router, hook, helper y store.
 
 ## Reporte de cobertura
 
@@ -1090,10 +1095,10 @@ pnpm run test:coverage
 
 | Métrica | Cobertura |
 |---|---|
-| Statements | 99.29% (841/847) |
-| Branches | 95.14% (509/535) |
-| Functions | 99.17% (120/121) |
-| Lines | 99.87% (775/776) |
+| Statements | 99.29% (840/846) |
+| Branches | 95.1% (505/531) |
+| Functions | 99.19% (123/124) |
+| Lines | 99.87% (773/774) |
 
 Un reporte HTML por archivo se genera en el directorio `coverage/`.
 

@@ -1,24 +1,10 @@
-import type { SegmentDescriptor, SegmentMatchResult } from "./segments.types";
+import { decodePathParam, joinSegments, type SegmentDescriptor } from "@helpers/pathPattern";
+import type { SegmentMatchResult } from "./segments.types";
 
-export const parseSegments = (path: string): SegmentDescriptor[] => {
-	const rawSegments = path.split("/").filter(Boolean);
+export { parsePattern as parseSegments } from "@helpers/pathPattern";
 
-	return rawSegments.map((segment) => {
-		if (segment === "*") {
-			return { type: "wildcard" as const, value: "*" };
-		}
-
-		if (segment.startsWith(":")) {
-			return { type: "dynamic" as const, value: segment.slice(1) };
-		}
-
-		return { type: "static" as const, value: segment };
-	});
-};
-
-// Converts a consumedCount into the matching path string (e.g. "/users/123").
 export const buildConsumed = (segments: string[], count: number): string => {
-	return `/${segments.slice(0, count).join("/")}`;
+	return joinSegments(segments.slice(0, count));
 };
 
 export const tryMatchSegments = (patternSegments: SegmentDescriptor[], pathSegments: string[]): SegmentMatchResult | null => {
@@ -32,18 +18,18 @@ export const tryMatchSegments = (patternSegments: SegmentDescriptor[], pathSegme
 			// A wildcard is only valid as the last segment.
 			if (segmentIndex !== patternSegments.length - 1) return null;
 
-			params["*"] = pathSegments.slice(segmentIndex).join("/");
-			return { params, consumedCount: pathSegments.length };
+			params["*"] = pathSegments.slice(segmentIndex).map(decodePathParam).join("/");
+			return { params, consumedCount: pathSegments.length, staticCount: segmentIndex };
 		}
 
 		if (pathSegment === undefined) return null;
 
 		if (patternSegment.type === "static") {
-			if (patternSegment.value !== pathSegment) return null;
+			if (decodePathParam(pathSegment) !== patternSegment.value) return null;
 		} else {
-			params[patternSegment.value] = pathSegment;
+			params[patternSegment.value] = decodePathParam(pathSegment);
 		}
 	}
 
-	return { params, consumedCount: patternSegments.length };
+	return { params, consumedCount: patternSegments.length, staticCount: patternSegments.length };
 };

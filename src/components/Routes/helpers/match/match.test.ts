@@ -146,12 +146,12 @@ describe("matchRoute", () => {
 		expect(result).toBeNull();
 	});
 
-	it("Should handle parent basePath with trailing slash", () => {
+	it("Should handle parent basePath with a trailing slash When the pathname continues after it", () => {
 		const bucket = compile(createElement(Route, { path: "instalacion", element: "Page" }));
-		const result = matchRoute("/docs/instalacion", bucket, "/docs/");
+		const result = matchRoute("/docs//instalacion", bucket, "/docs/");
 
 		expect(result).not.toBeNull();
-		expect(result!.consumed).toBe("/docs/instalacion");
+		expect(result!.consumed).toBe("/docs//instalacion");
 	});
 
 	it("Should select the route with highest specificity When multiple routes match", () => {
@@ -541,5 +541,24 @@ describe("compileRoutes + matchRoute integration scenarios", () => {
 
 		const result = matchRoute("/anything/extra", bucket, "");
 		expect(result).toBeNull();
+	});
+
+	it("Should not match a leaf route When the pathname has a trailing slash", () => {
+		const bucket = compileRoutes(createElement(Route, { path: "users", element: "Users" }));
+
+		const result = matchRoute("/users/", bucket, "");
+
+		expect(result).toBeNull();
+	});
+
+	it("Should prefix-match a layout route When the pathname has a trailing slash", () => {
+		const bucket = compileRoutes(
+			createElement(Route, { path: "users", element: "UsersLayout" }, createElement(Route, { index: true, element: "Child" })),
+		);
+
+		const result = matchRoute("/users/", bucket, "");
+
+		expect(result).not.toBeNull();
+		expect(result!.consumed).toBe("/users");
 	});
 });

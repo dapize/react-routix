@@ -177,4 +177,19 @@ describe("matchPath", () => {
 		const result = matchPath("docs/*", "docs/api/v2", { exact: true });
 		expect(result).toEqual({ params: { "*": "api/v2" }, consumed: "/docs/api/v2", pathnameBase: "/docs" });
 	});
+
+	it("Should not match with exact When the pathname has a trailing slash", () => {
+		expect(matchPath("users", "users/", { exact: true })).toBeNull();
+	});
+
+	it("Should capture an empty param When the pathname has a trailing slash", () => {
+		const result = matchPath("users/:id", "/users/");
+		expect(result).toEqual({ params: { id: "" }, consumed: "/users/", pathnameBase: "/users/" });
+	});
+
+	it("Should preserve a repeated slash in the consumed pathname", () => {
+		const result = matchPath("users/*", "/users//a");
+		expect(result?.consumed).toBe("/users//a");
+		expect(result?.pathnameBase).toBe("/users");
+	});
 });

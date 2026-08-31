@@ -1,1 +1,0 @@
-export { getRouteResolutionBase } from "./getRouteResolutionBase";

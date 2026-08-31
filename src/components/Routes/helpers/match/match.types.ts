@@ -4,4 +4,5 @@ export interface MatchEntry {
 	route: CompiledRoute;
 	params: Record<string, string>;
 	consumed: string;
+	pathnameBase: string;
 }

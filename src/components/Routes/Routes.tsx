@@ -7,7 +7,6 @@ import { useLocation } from "@hooks/useLocation";
 import { RouterErrorBoundary } from "../RouterErrorBoundary";
 import { areParamsEqual } from "./helpers/areParamsEqual";
 import { compileRoutes } from "./helpers/compile";
-import { getRouteResolutionBase } from "./helpers/getRouteResolutionBase";
 import { hasRouteChildren } from "./helpers/hasRouteChildren";
 import { matchRoute } from "./helpers/match";
 import type { RoutesProps } from "./Routes.types";
@@ -32,9 +31,7 @@ export const Routes = ({ children }: RoutesProps) => {
 
 	if (!matchEntry) return null;
 
-	const { route: matchedRoute, params: rawParams, consumed: rawConsumed } = matchEntry;
-
-	const ownRouteBase = getRouteResolutionBase(rawConsumed, rawParams);
+	const { route: matchedRoute, params: rawParams, consumed: rawConsumed, pathnameBase: ownRouteBase } = matchEntry;
 
 	const nextParams = { ...parentParams, ...rawParams };
 	const previousParams = prevMergedParams.current;

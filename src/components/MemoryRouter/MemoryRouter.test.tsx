@@ -864,17 +864,17 @@ describe("MemoryRouter", () => {
 		expect(typeof getLocation().key).toBe("string");
 	});
 
-	it("Should decode Unicode characters in pathname When navigating to a non-ASCII path", () => {
+	it("Should percent-encode Unicode characters in pathname When navigating to a non-ASCII path", () => {
 		const { getNavigate, getLocation } = renderMemoryRouter();
 
 		act(() => {
 			getNavigate()("/niño");
 		});
 
-		expect(getLocation().pathname).toBe("/niño");
+		expect(getLocation().pathname).toBe("/ni%C3%B1o");
 	});
 
-	it("Should decode pathname but keep search and hash percent-encoded When navigating to a non-ASCII path with query and fragment", () => {
+	it("Should keep pathname, search and hash percent-encoded When navigating to a non-ASCII path with query and fragment", () => {
 		const { getNavigate, getLocation } = renderMemoryRouter();
 
 		act(() => {

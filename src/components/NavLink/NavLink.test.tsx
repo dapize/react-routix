@@ -1,6 +1,7 @@
 import { createRef } from "react";
 import { describe, expect, it } from "vitest";
 
+import { generatePath } from "@helpers/generatePath";
 import { render, screen } from "../../test-utils";
 import { NavLink } from "./NavLink";
 
@@ -12,6 +13,32 @@ describe("NavLink", () => {
 			</NavLink>,
 			{
 				location: { pathname: "/about", search: "", hash: "" },
+			},
+		);
+
+		expect(screen.getByRole("link")).toHaveClass("active-link");
+	});
+
+	it("Should apply activeClassName When to contains Unicode and the pathname is percent-encoded", () => {
+		render(
+			<NavLink to="/niño" activeClassName="active-link">
+				Nav Link
+			</NavLink>,
+			{
+				location: { pathname: "/ni%C3%B1o", search: "", hash: "" },
+			},
+		);
+
+		expect(screen.getByRole("link")).toHaveClass("active-link");
+	});
+
+	it("Should apply activeClassName When to comes from generatePath and the pathname is encoded", () => {
+		render(
+			<NavLink to={generatePath("/archivos/:nombre", { nombre: "a b" })} activeClassName="active-link">
+				Nav Link
+			</NavLink>,
+			{
+				location: { pathname: "/archivos/a%20b", search: "", hash: "" },
 			},
 		);
 

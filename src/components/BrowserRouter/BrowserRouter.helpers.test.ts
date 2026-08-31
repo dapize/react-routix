@@ -26,12 +26,12 @@ describe("extractLocationFromPathname", () => {
 		});
 	});
 
-	it("Should return the decoded pathname When window.location.pathname is percent-encoded", () => {
+	it("Should preserve the percent-encoded pathname When window.location.pathname has Unicode", () => {
 		mockLocation.pathname = "/ni%C3%B1o";
 
 		const result = extractLocationFromPathname("");
 
-		expect(result.pathname).toBe("/niño");
+		expect(result.pathname).toBe("/ni%C3%B1o");
 	});
 
 	it("Should strip the basename When the pathname starts with it", () => {

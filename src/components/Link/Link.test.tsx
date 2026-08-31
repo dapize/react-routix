@@ -2,6 +2,7 @@ import { createRef } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { generatePath } from "@helpers/generatePath";
 import { render, screen } from "../../test-utils";
 import { Link } from "./Link";
 
@@ -11,6 +12,12 @@ describe("Link", () => {
 
 		const anchor = screen.getByRole("link");
 		expect(anchor).toHaveAttribute("href", "/about");
+	});
+
+	it("Should not double-encode a path produced by generatePath", () => {
+		render(<Link to={generatePath("/archivos/:nombre", { nombre: "a b" })}>Archivo</Link>);
+
+		expect(screen.getByRole("link")).toHaveAttribute("href", "/archivos/a%20b");
 	});
 
 	it("Should prepend the router prefix to href When under HashRouter", () => {

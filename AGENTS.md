@@ -14,7 +14,7 @@ la arquitectura, las convenciones y las decisiones de diseño que no son evident
   - **Hooks**: `useBeforeUnload`, `useBlocker`, `useInRouterContext`, `useLocation`, `useMatches`, `useNavigate`, `useOutletContext`, `useParams`, `useResetErrorBoundary`, `useRouteError`, `useSearchParams`.
   - **Utilidades**: `matchPath`, `resolvePath`, `generatePath`.
   - **Tipos exportados**: `Location`, `NavigateFunction`, `NavigateOptions`, `MatchResult`, `MatchPathOptions`, `MatchRecord`, `Blocker`, `BlockerContext`, `BlockerAction`, `BlockerFunction`, `PathParam`, `GeneratePathParams`, `SearchParamsInput`, `UseSearchParamsReturn`, y los `*Props` de cada componente.
-- Tamaño: ~10.6 kB gzipped. Tests: **36 archivos, 657 pruebas**. Cobertura: statements 99.29% · branches 95.14% · functions 99.17% · lines 99.87%.
+- Tamaño: ~10.9 kB gzipped. Tests: **36 archivos, 691 pruebas**. Cobertura: statements 99.29% · branches 95.1% · functions 99.19% · lines 99.87%.
 
 ## 2. Stack y tooling
 
@@ -99,9 +99,10 @@ Pipeline de `<Routes>` (`src/components/Routes/`):
 2. **`matchRoute(pathname, bucket, parentBasePath)`** (`helpers/match/match.ts`) — parte el `pathname` en
    segmentos, compara contra el bucket y el `parentBasePath` heredado, y devuelve el mejor candidato
    (orden por `specificity` desc, luego `definitionOrder` asc).
-3. **`segments.ts`** (`helpers/segments/`) — `parseSegments` (path → `{type:"static"|"dynamic"|"wildcard", value}`),
-   `tryMatchSegments` (matching por segmento, el wildcard solo es válido como último segmento),
-   `buildConsumed` (reconstruye el string consumido).
+3. **`segments.ts`** (`helpers/segments/`) — `tryMatchSegments` (matching por segmento contra el pathname
+   encodeado, decodificando cada segmento al comparar/capturar; el wildcard solo es válido como último segmento)
+   y `buildConsumed` (reconstruye el string consumido preservando segmentos vacíos). La gramática de patrones
+   (`parsePattern`) y los helpers de encode/decode viven en `@helpers/pathPattern` (fuente única de verdad).
 4. **`Routes.tsx`** anida providers (`MatchesContext`, `RoutesContext`, `ParamsContext`, `OutletContext`) y
    envuelve el elemento en `RouterErrorBoundary` cuando la ruta tiene `errorElement`.
 
@@ -117,15 +118,20 @@ Pipeline de `<Routes>` (`src/components/Routes/`):
 
 ## 4. Decisiones de diseño clave (NO cambiar sin entenderlas)
 
-### 4.1 Modelo "decode-first" del pathname
+### 4.1 Modelo "match-encoded / decode-params" del pathname
 
-`Location.pathname` está **decodificado** (`safeDecode` en `extractLocationFromPathname`/`...FromHash`).
-`search` y `hash` se mantienen **percent-encodeados** (como `window.location`). Esto es lo que permite que
-rutas con Unicode (`ñ`, emoji, CJK) matcheen contra literales, y está documentado como feature en el README.
+`Location.pathname` está **percent-encodeado** (como `window.location`); `search` y `hash` también. El matcher
+parte el pathname **encodeado** por `/` literal (preservando segmentos vacíos) y **decodifica cada segmento** al
+comparar/capturar (`decodePathParam` = `safeDecode`). Consecuencias:
 
-**Consecuencia importante**: el matcher parte el pathname **ya decodificado** por `/`. Por lo tanto:
-- Un param dinámico (`:id`) captura **un solo segmento**; nunca puede contener `/` (el `%2F` ya se perdió al decodificar).
-- `//` y slash final se colapsan (segmentos vacíos filtrados por `filter(Boolean)`).
+- Un param dinámico (`:id`) captura un segmento encodeado y lo devuelve **decodificado**: puede contener `/`
+  (`%2F` → `/`) y puede ser vacío (barra final).
+- `//` y slash final se **preservan** en el pathname (los segmentos vacíos no se filtran); los **patrones** sí se
+  normalizan (`parsePattern` usa `filter(Boolean)`).
+- Los literales Unicode (`path="niño"`) siguen matcheando: se compara `decodePathParam(segmentoDelPathname)`
+  contra el literal.
+- `useLocation().pathname` es encodeado; `useParams`/`matchPath` devuelven params decodificados; `useMatches` y
+  `MatchRecord.pathname` son encodeados. `consumed`/`pathnameBase` de `matchPath` son encodeados, `params` no.
 
 ### 4.2 Gramática de rutas
 
@@ -136,12 +142,13 @@ rutas con Unicode (`ñ`, emoji, CJK) matcheen contra literales, y está document
 
 ### 4.3 `generatePath` — el inverso de `matchPath`
 
-`src/helpers/generatePath/`. Interpola params en un patrón:
-- Params dinámicos se percent-encodean con semántica RFC 3986 §3.3 (`encodePathParam`): escapa `/ ? # %`
-  y no-ASCII, pero **preserva** `$ & + , ; = : @` (que `encodeURIComponent` sobre-escapa).
+`src/helpers/generatePath/`. Interpola params en un patrón usando la gramática compartida (`parsePattern`) y
+`encodePathParam` (ambos de `@helpers/pathPattern`):
+- Params dinámicos se percent-encodean con semántica RFC 3986 §3.3: escapa `/ ? # %` y no-ASCII, pero
+  **preserva** `$ & + , ; = : @` (que `encodeURIComponent` sobre-escapa).
 - Splat se encodea por segmento preservando `/`.
-- **Lanza error** (a propósito) si un valor de param dinámico es **vacío** o contiene `/` — porque no pueden
-  hacer round-trip con el matcher (ver 4.1). Usá splat para valores multi-segmento.
+- Es el **inverso exacto** de `matchPath`: ya **no lanza** por valor **vacío** (produce barra final que round-tripea)
+  ni por `/` (se encodea `%2F`). Solo lanza `Missing ":name" param` cuando falta un param requerido.
 - Tipos: `PathParam<Path>` (unión de nombres) y `GeneratePathParams<Path>` (params requeridos + splat opcional +
   extras permitidos). Usa `type` (no `interface`) porque son tipos derivados (condicionales + mapped types).
 
@@ -155,7 +162,12 @@ Un callback sin params se invoca sin argumentos; uno con un param recibe el cont
 
 `resolvePath(to, fromPathname)` y el prop `relative: "route" | "path"` en `Link`/`NavLink`/`Navigate`/`useNavigate`.
 `"route"` (default) resuelve contra la jerarquía de rutas (`routeBase` del `RoutesContext`), `"path"` contra el
-pathname completo. `getRouteResolutionBase` quita el sufijo del splat del `consumed` para hallar la base de ruta.
+pathname completo. `pathnameBase`/`routeBase` se calculan por conteo de segmentos estáticos (`staticCount` del
+matcher), no por sufijo de string. `Link`/`useNavigate`/`Navigate` usan `resolvePath` **sin encodear** `to` (el
+browser normaliza al hacer `pushState`); `NavLink` normaliza el `to` resuelto con `encodePathname` (idempotente, de
+`@helpers/pathPattern`) para compararlo contra el `pathname` encodeado en `isActive`. `to` y los valores de params
+se tratan como **decodificados**, pero `encodePathname` es idempotente: un `to` ya encodeado (salida de
+`generatePath`) no se doble-encodea.
 
 ---
 
@@ -203,18 +215,13 @@ Los imports relativos (`./x`) van en su propio grupo.
 
 ## 6. Limitaciones conocidas y trabajo pendiente
 
-1. **Modelo decode-first (el más importante)**. Por 4.1, `:id` no puede capturar `/` y `//`/slash final se
-   normalizan. Hay un **refactor planificado** para migrar al modelo "match-encoded / decode-params" (el de
-   React Router v7): matchear contra el pathname encodeado y decodificar cada param al capturarlo. Esto:
-   - habilita `/` en params (y `generatePath` dejaría de lanzar en `/`),
-   - preserva `//` y slash final,
-   - requiere decidir el contrato público de `Location.pathname` (¿decodificado o encodeado?).
-   Toca `location` (store + 3 helpers de extracción), `segments.ts`, `matchRoute`, `matchPath`, `Routes.tsx`,
-   `useMatches`, `stripBasename` y gran parte de los tests. **No es un ajuste de `generatePath`; es proyecto aparte.**
+1. **Modelo match-encoded (resuelto)**. Migrado al modelo "match-encoded / decode-params" (React Router v7):
+   `Location.pathname` es encodeado, los params se decodifican al capturar, `/` en params está habilitado y
+   `//`/slash final se preservan. Ver §4.1.
 
-2. **Duplicación de gramática**. `parseSegments` (matcher) y `generatePath` implementan la misma gramática de
-   segmentos por separado. Hoy están en sincronía; unificarlas (extraer a una capa baja compartida) es el paso
-   natural si la gramática cambia (p. ej. al agregar segmentos opcionales).
+2. **Gramática unificada (resuelta)**. `parsePattern`, `encodePathParam`/`decodePathParam`, `splitPathname`/
+   `joinSegments` y `encodePathname` viven en `@helpers/pathPattern` (fuente única de verdad); el matcher
+   (`segments.ts`) y `generatePath` los consumen.
 
 3. `generatePath("/usuarios/:id")` **sin** segundo argumento compila (default `{}`) pero lanza en runtime
    (`Missing ":id" param`) — comportamiento heredado de la firma con default, igual que React Router.
@@ -223,24 +230,24 @@ Los imports relativos (`./x`) van en su propio grupo.
 
 ## 7. Harness E2E (demo)
 
-Hay un demo autocontenido en `C:\Users\cube\Desktop\demo` (nombre interno `react-navix-e2e`, ex "react-routix"):
-- Vite + React 18 + Tailwind + Playwright. No es repo git (throwaway).
+Hay un demo autocontenido en un repo aparte (nombre interno `react-navix-e2e`):
+- Vite + React 18 + Tailwind + Playwright. Repo git (throwaway).
 - **Aliasea `react-navix` directo al source** (`../react-navix/src/index.ts`), así los tests E2E corren contra
   el código vivo, no contra `dist`.
 - 4 entry points: `index.html` (BrowserRouter), `hash.html` (HashRouter), `basename-browser.html`, `basename-hash.html`.
-- 19 specs Playwright en `__tests__/` (249 pruebas). Es el **criterio de aceptación** para refactors: si el
-  refactor del matcher (punto 6.1) no mantiene `pnpm test` del demo en verde, rompió el contrato público.
-- El spec `__tests__/unicode-decoding.spec.ts` fija de facto el comportamiento actual (pathname decodificado):
-  es el que más sensible va a ser a la decisión de `Location.pathname`.
+- 20 specs Playwright en `__tests__/` (254 pruebas). Es el **criterio de aceptación** para refactors: si un
+  refactor del matcher no mantiene `pnpm test` del demo en verde, rompió el contrato público.
+- El spec `__tests__/unicode-decoding.spec.ts` fija el comportamiento de `pathname` **encodeado** (con params
+  decodificados); `__tests__/encoded-params.spec.ts` cubre params que contienen `/` (`%2F`).
 
 ---
 
 ## 8. Checklist antes de dar por terminado un cambio
 
 1. `pnpm typecheck` — sin errores.
-2. `pnpm test` — suite completa en verde (657 tests).
+2. `pnpm test` — suite completa en verde (691 tests).
 3. `pnpm lint` — sin errores ni warnings (el `$schema` de `biome.json` debe apuntar a la versión del CLI instalado).
-4. `pnpm build` — compila y el bundle no creció desmedidamente (~10.6 kB gzipped).
+4. `pnpm build` — compila y el bundle no creció desmedidamente (~10.9 kB gzipped).
 5. Si tocás API pública o tipos: actualizá `src/index.ts`, `README.md` y `README_ES.md` (siempre ambos idiomas),
-   y — si aplica — el demo (`docs/Utilidades.tsx` + `UtilsTest.tsx` + `__tests__/utils-edge-cases.spec.ts`).
+   y — si aplica — el demo (`src/pages/docs/Utilidades.tsx` + `src/pages/UtilsTest/UtilsTest.tsx` + `__tests__/utils-edge-cases.spec.ts`).
 6. No commitees `dist/` ni `coverage/`.

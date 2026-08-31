@@ -142,15 +142,15 @@ describe("extractLocationFromHash", () => {
 		expect(result.state).toBeUndefined();
 	});
 
-	it("Should decode percent-encoded Unicode in pathname from hash", () => {
+	it("Should preserve percent-encoded Unicode in pathname from hash", () => {
 		mockLocation.hash = "#/ni%C3%B1o";
 
 		const result = extractLocationFromHash("");
 
-		expect(result.pathname).toBe("/niño");
+		expect(result.pathname).toBe("/ni%C3%B1o");
 	});
 
-	it("Should decode pathname but keep search and hash percent-encoded When hash has non-ASCII query and fragment", () => {
+	it("Should keep pathname, search and hash percent-encoded When hash has non-ASCII query and fragment", () => {
 		mockLocation.hash = "#/search?q=caf%C3%A9#secci%C3%B3n";
 
 		const result = extractLocationFromHash("");

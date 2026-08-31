@@ -1,11 +1,11 @@
-import { getRouteResolutionBase } from "../getRouteResolutionBase";
-import { buildConsumed, parseSegments, tryMatchSegments } from "../segments";
+import { parsePattern, splitPathname } from "@helpers/pathPattern";
+import { buildConsumed, tryMatchSegments } from "../segments";
 import type { MatchPathOptions, MatchResult } from "./matchPath.types";
 
 export const matchPath = (pattern: string, pathname: string, options?: MatchPathOptions): MatchResult | null => {
-	const pathnameSegments = pathname.split("/").filter(Boolean);
+	const pathnameSegments = splitPathname(pathname);
 
-	const result = tryMatchSegments(parseSegments(pattern), pathnameSegments);
+	const result = tryMatchSegments(parsePattern(pattern), pathnameSegments);
 	if (!result) return null;
 
 	const resolvedExact = options?.exact ?? options?.end ?? false;
@@ -16,6 +16,6 @@ export const matchPath = (pattern: string, pathname: string, options?: MatchPath
 	return {
 		params: result.params,
 		consumed,
-		pathnameBase: getRouteResolutionBase(consumed, result.params),
+		pathnameBase: buildConsumed(pathnameSegments, result.staticCount),
 	};
 };

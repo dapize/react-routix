@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { matchPath } from "@components/Routes/helpers/matchPath";
 import { generatePath } from "./generatePath";
 import type { GeneratePathParams, PathParam } from "./generatePath.types";
 
@@ -47,14 +48,14 @@ describe("generatePath", () => {
 	});
 
 	describe("with a param containing a slash", () => {
-		it("Should throw When the value contains a slash", () => {
-			expect(() => generatePath("/courses/:id", { id: "a/b" })).toThrow(/cannot round-trip/);
+		it("Should encode the slash so it round-trips back through matchPath", () => {
+			expect(generatePath("/courses/:id", { id: "a/b" })).toBe("/courses/a%2Fb");
 		});
 	});
 
 	describe("with an empty param value", () => {
-		it("Should throw When a dynamic param value is an empty string", () => {
-			expect(() => generatePath("/courses/:id", { id: "" })).toThrow(/empty string/);
+		it("Should produce a trailing slash so an empty value round-trips back through matchPath", () => {
+			expect(generatePath("/courses/:id", { id: "" })).toBe("/courses/");
 		});
 
 		it("Should omit the splat When its value is an empty string", () => {
@@ -108,6 +109,36 @@ describe("generatePath", () => {
 			expect(generatePath("/", { course: "routing" })).toBe("/");
 			expect(generatePath("/courses", { course: "routing" })).toBe("/courses");
 			expect(generatePath("/courses/:id", { id: "routing", extra: "ignored" })).toBe("/courses/routing");
+		});
+	});
+
+	describe("as the inverse of matchPath", () => {
+		it("Should round-trip a simple param", () => {
+			const generated = generatePath("/courses/:id", { id: "routing" });
+			expect(matchPath("/courses/:id", generated)).toMatchObject({ params: { id: "routing" } });
+		});
+
+		it("Should round-trip a param containing a slash", () => {
+			const generated = generatePath("/courses/:id", { id: "a/b" });
+			expect(generated).toBe("/courses/a%2Fb");
+			expect(matchPath("/courses/:id", generated)).toMatchObject({ params: { id: "a/b" } });
+		});
+
+		it("Should round-trip an empty param value", () => {
+			const generated = generatePath("/courses/:id", { id: "" });
+			expect(generated).toBe("/courses/");
+			expect(matchPath("/courses/:id", generated)).toMatchObject({ params: { id: "" } });
+		});
+
+		it("Should round-trip a param with non-ASCII characters", () => {
+			const generated = generatePath("/café/:id", { id: "café" });
+			expect(matchPath("/café/:id", generated)).toMatchObject({ params: { id: "café" } });
+		});
+
+		it("Should round-trip a splat with empty segments", () => {
+			const generated = generatePath("/files/*", { "*": "a//b" });
+			expect(generated).toBe("/files/a//b");
+			expect(matchPath("/files/*", generated)).toMatchObject({ params: { "*": "a//b" } });
 		});
 	});
 

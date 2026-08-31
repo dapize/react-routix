@@ -35,16 +35,16 @@ describe("parseTo", () => {
 		expect(parseTo("")).toEqual({ pathname: "/", search: "", hash: "" });
 	});
 
-	it("Should decode Unicode characters in pathname", () => {
-		expect(parseTo("/niño")).toEqual({ pathname: "/niño", search: "", hash: "" });
+	it("Should percent-encode Unicode characters in pathname", () => {
+		expect(parseTo("/niño")).toEqual({ pathname: "/ni%C3%B1o", search: "", hash: "" });
 	});
 
-	it("Should decode emoji in pathname", () => {
-		expect(parseTo("/rocket🚀")).toEqual({ pathname: "/rocket🚀", search: "", hash: "" });
+	it("Should percent-encode emoji in pathname", () => {
+		expect(parseTo("/rocket🚀")).toEqual({ pathname: "/rocket%F0%9F%9A%80", search: "", hash: "" });
 	});
 
-	it("Should decode CJK characters in pathname", () => {
-		expect(parseTo("/中文")).toEqual({ pathname: "/中文", search: "", hash: "" });
+	it("Should percent-encode CJK characters in pathname", () => {
+		expect(parseTo("/中文")).toEqual({ pathname: "/%E4%B8%AD%E6%96%87", search: "", hash: "" });
 	});
 
 	it("Should keep search params percent-encoded When URL has non-ASCII query", () => {
@@ -55,13 +55,13 @@ describe("parseTo", () => {
 		expect(parseTo("/page#sección")).toEqual({ pathname: "/page", search: "", hash: "#secci%C3%B3n" });
 	});
 
-	it("Should decode percent-encoded sequences back to their raw form", () => {
-		expect(parseTo("/hello%20world")).toEqual({ pathname: "/hello world", search: "", hash: "" });
+	it("Should preserve percent-encoded sequences", () => {
+		expect(parseTo("/hello%20world")).toEqual({ pathname: "/hello%20world", search: "", hash: "" });
 	});
 
-	it("Should decode pathname while keeping search and hash percent-encoded When all three have Unicode", () => {
+	it("Should keep pathname, search and hash percent-encoded When all three have Unicode", () => {
 		expect(parseTo("/niño?q=café#sección")).toEqual({
-			pathname: "/niño",
+			pathname: "/ni%C3%B1o",
 			search: "?q=caf%C3%A9",
 			hash: "#secci%C3%B3n",
 		});

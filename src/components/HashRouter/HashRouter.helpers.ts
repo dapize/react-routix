@@ -1,4 +1,3 @@
-import { safeDecode } from "@helpers/safeDecode";
 import { stripBasename } from "@helpers/stripBasename";
 import type { Location } from "@stores/location";
 
@@ -16,7 +15,7 @@ export const extractLocationFromHash = (basename: string): Location => {
 
 	if (searchIndex === -1) {
 		return {
-			pathname: safeDecode(beforeHash || "/"),
+			pathname: beforeHash || "/",
 			search: "",
 			hash: hashPart,
 			state: window.history.state?.usr,
@@ -25,7 +24,7 @@ export const extractLocationFromHash = (basename: string): Location => {
 	}
 
 	return {
-		pathname: safeDecode(beforeHash.slice(0, searchIndex) || "/"),
+		pathname: beforeHash.slice(0, searchIndex) || "/",
 		search: beforeHash.slice(searchIndex),
 		hash: hashPart,
 		state: window.history.state?.usr,
