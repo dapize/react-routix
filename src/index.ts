@@ -20,6 +20,8 @@ export { matchPath } from "./components/Routes/helpers/matchPath";
 export { ScrollRestoration } from "./components/ScrollRestoration";
 export type { MatchRecord } from "./contexts/MatchesContext";
 export type { NavigateFunction, NavigateOptions } from "./contexts/NavigatorContext";
+export type { GeneratePathParams, PathParam } from "./helpers/generatePath";
+export { generatePath } from "./helpers/generatePath";
 export { resolvePath } from "./helpers/resolvePath";
 export { useBeforeUnload } from "./hooks/useBeforeUnload";
 export type { Blocker } from "./hooks/useBlocker";

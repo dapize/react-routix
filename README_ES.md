@@ -30,8 +30,8 @@
 - **Protección al cerrar pestaña** mediante `useBeforeUnload` (evita pérdida de datos al cerrar/recargar)
 - **Error boundaries por ruta** — `errorElement` por ruta con `useRouteError()` y `useResetErrorBoundary()`
 - **Restauración de scroll** con `<ScrollRestoration>`
-- **Utilidades de ruta** — `matchPath` y `resolvePath` exportadas para uso personalizado
-- **Bundle reducido** — ~9.61 kB comprimido
+- **Utilidades de ruta** — `matchPath`, `resolvePath` y `generatePath` exportadas para uso personalizado
+- **Bundle reducido** — ~10.6 kB comprimido
 - **Escrito en TypeScript** — definiciones de tipo incluidas
 
 ---
@@ -1007,6 +1007,34 @@ resolvePath("?q=1", "/usuarios");               // "/usuarios?q=1"
 resolvePath("/absoluta", "/cualquiera");         // "/absoluta"
 ```
 
+### `generatePath(pattern, params?)`
+
+Interpola un set de params en un patrón de ruta — el inverso de `matchPath`. Soporta segmentos dinámicos (`:id`), un splat final (`*`) y texto estático.
+
+```ts
+import { generatePath } from "react-navix";
+
+generatePath("/usuarios/:id", { id: "42" });          // "/usuarios/42"
+generatePath("/archivos/:nombre", { nombre: "a b" }); // "/archivos/a%20b"
+generatePath("/archivos/*", { "*": "a/b" });          // "/archivos/a/b"
+```
+
+Los valores de params se percent-encodean para un único segmento de ruta, manteniendo literales los caracteres que RFC 3986 permite en un path (`$ & + , ; = : @`). Un splat faltante se omite:
+
+```ts
+generatePath("/cursos/*", {});                        // "/cursos"
+```
+
+Como react-navix matchea params dinámicos contra un único segmento de URL, un valor de param dinámico que esté vacío o contenga `/` no puede hacer round-trip de vuelta a través de `matchPath` y lanza un error — usá un splat para valores de múltiples segmentos.
+
+`generatePath` está completamente tipado: los nombres de los params se infieren del patrón, los params requeridos se exigen en tiempo de compilación, y `PathParam` extrae los nombres como una unión:
+
+```ts
+import type { PathParam } from "react-navix";
+
+type Params = PathParam<"/usuarios/:id/equipos/:teamId/*">; // "id" | "teamId" | "*"
+```
+
 ---
 
 ## TypeScript
@@ -1019,6 +1047,8 @@ import type {
   MatchResult,
   MatchPathOptions,
   MatchRecord,
+  GeneratePathParams,
+  PathParam,
   Blocker,
   BlockerContext,
   BlockerAction,
@@ -1048,7 +1078,7 @@ Ejecuta la suite de pruebas:
 pnpm run test
 ```
 
-La suite corre sobre [Vitest](https://vitest.dev/) + jsdom: **35 archivos de test, 635 pruebas, todas pasando**. Cubre cada router, hook, helper y store.
+La suite corre sobre [Vitest](https://vitest.dev/) + jsdom: **36 archivos de test, 657 pruebas, todas pasando**. Cubre cada router, hook, helper y store.
 
 ## Reporte de cobertura
 
@@ -1060,10 +1090,10 @@ pnpm run test:coverage
 
 | Métrica | Cobertura |
 |---|---|
-| Statements | 99.26% (809/815) |
-| Branches | 94.96% (490/516) |
-| Functions | 99.14% (116/117) |
-| Lines | 99.86% (746/747) |
+| Statements | 99.29% (841/847) |
+| Branches | 95.14% (509/535) |
+| Functions | 99.17% (120/121) |
+| Lines | 99.87% (775/776) |
 
 Un reporte HTML por archivo se genera en el directorio `coverage/`.
 

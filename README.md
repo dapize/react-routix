@@ -30,8 +30,8 @@
 - **Tab-close protection** via `useBeforeUnload` (prevent accidental data loss on close/refresh)
 - **Route-level error boundaries** — per-route `errorElement` with `useRouteError()` and `useResetErrorBoundary()`
 - **Scroll restoration** with `<ScrollRestoration>`
-- **Path utilities** — `matchPath` and `resolvePath` exported for custom use
-- **Tiny bundle** — ~9.61 kB gzipped
+- **Path utilities** — `matchPath`, `resolvePath`, and `generatePath` exported for custom use
+- **Tiny bundle** — ~10.6 kB gzipped
 - **Written in TypeScript** — full type definitions included
 
 ---
@@ -1007,6 +1007,34 @@ resolvePath("?q=1", "/users");               // "/users?q=1"
 resolvePath("/absolute", "/anything");        // "/absolute"
 ```
 
+### `generatePath(pattern, params?)`
+
+Interpolates a set of params into a route pattern — the inverse of `matchPath`. Supports dynamic segments (`:id`), a trailing splat (`*`), and static text.
+
+```ts
+import { generatePath } from "react-navix";
+
+generatePath("/users/:id", { id: "42" });        // "/users/42"
+generatePath("/files/:name", { name: "a b" });   // "/files/a%20b"
+generatePath("/files/*", { "*": "a/b" });        // "/files/a/b"
+```
+
+Param values are percent-encoded for a single path segment, keeping characters RFC 3986 allows literally in a path (`$ & + , ; = : @`) as-is. A missing splat is omitted:
+
+```ts
+generatePath("/courses/*", {});                  // "/courses"
+```
+
+Because react-navix matches dynamic params against a single URL segment, a dynamic param value that is empty or contains `/` cannot round-trip back through `matchPath` and throws an error — use a splat for multi-segment values.
+
+`generatePath` is fully typed: param names are inferred from the pattern, required params are enforced at compile time, and `PathParam` extracts the names as a union:
+
+```ts
+import type { PathParam } from "react-navix";
+
+type Params = PathParam<"/users/:id/teams/:teamId/*">; // "id" | "teamId" | "*"
+```
+
 ---
 
 ## TypeScript
@@ -1019,6 +1047,8 @@ import type {
   MatchResult,
   MatchPathOptions,
   MatchRecord,
+  GeneratePathParams,
+  PathParam,
   Blocker,
   BlockerContext,
   BlockerAction,
@@ -1048,7 +1078,7 @@ Run the test suite:
 pnpm run test
 ```
 
-The suite runs on [Vitest](https://vitest.dev/) + jsdom: **35 test files, 635 tests, all passing**. It covers every router, hook, helper, and store.
+The suite runs on [Vitest](https://vitest.dev/) + jsdom: **36 test files, 657 tests, all passing**. It covers every router, hook, helper, and store.
 
 ## Coverage report
 
@@ -1060,10 +1090,10 @@ pnpm run test:coverage
 
 | Metric | Coverage |
 |---|---|
-| Statements | 99.26% (809/815) |
-| Branches | 94.96% (490/516) |
-| Functions | 99.14% (116/117) |
-| Lines | 99.86% (746/747) |
+| Statements | 99.29% (841/847) |
+| Branches | 95.14% (509/535) |
+| Functions | 99.17% (120/121) |
+| Lines | 99.87% (775/776) |
 
 A per-file HTML report is written to the `coverage/` directory.
 
